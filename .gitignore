@@ -1,0 +1,25 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Front end
+/app/node_modules/
+/app/dist/
+/app/src-tauri/gen/
+/app/src-tauri/target/
+
+# Lazer helper build output (CI publishes it before bundling)
+/tools/lazer-export/bin/
+/tools/lazer-export/obj/
+/tools/lazer-export/publish/
+
+# Local data from the CLI
+/ocoach-data/
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.tsbuildinfo
