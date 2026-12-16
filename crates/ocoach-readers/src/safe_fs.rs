@@ -51,14 +51,42 @@ pub fn snapshot_copy(src: &Path, game_root: &Path, dest_dir: &Path) -> Result<Pa
     Ok(dest)
 }
 
+/// Resolves `p` to one canonical absolute form, even when it does not exist
+/// yet: the nearest existing ancestor is canonicalized (so on Windows both
+/// sides get the same `\\?\` prefix and long names) and the rest is joined
+/// on after removing `.` and `..`.
 fn absolute(p: &Path) -> PathBuf {
-    std::fs::canonicalize(p).unwrap_or_else(|_| {
-        if p.is_absolute() {
-            p.to_path_buf()
-        } else {
-            std::env::current_dir().map(|d| d.join(p)).unwrap_or_else(|_| p.to_path_buf())
+    use std::path::Component;
+    let abs =
+        if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().map(|d| d.join(p)).unwrap_or_else(|_| p.to_path_buf()) };
+    let mut lexical = PathBuf::new();
+    for c in abs.components() {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                lexical.pop();
+            }
+            other => lexical.push(other.as_os_str()),
         }
-    })
+    }
+    let mut base = lexical.as_path();
+    let mut rest: Vec<&std::ffi::OsStr> = Vec::new();
+    loop {
+        if let Ok(c) = std::fs::canonicalize(base) {
+            let mut out = c;
+            for part in rest.iter().rev() {
+                out.push(part);
+            }
+            return out;
+        }
+        match (base.parent(), base.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name);
+                base = parent;
+            }
+            _ => return lexical,
+        }
+    }
 }
 
 /// Reads at most `max` bytes from the start of a file, read-only.
@@ -80,6 +108,8 @@ mod tests {
         std::fs::write(&f, b"data").unwrap();
         let inside = game.path().join("cache");
         assert!(matches!(snapshot_copy(&f, game.path(), &inside), Err(ReadError::PathNotAllowed(_))));
+        let nested = game.path().join("a").join("..").join("Songs").join("x");
+        assert!(matches!(snapshot_copy(&f, game.path(), &nested), Err(ReadError::PathNotAllowed(_))));
         let outside = tempfile::tempdir().unwrap();
         let copied = snapshot_copy(&f, game.path(), outside.path()).unwrap();
         assert_eq!(std::fs::read(copied).unwrap(), b"data");
