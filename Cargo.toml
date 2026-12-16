@@ -1,0 +1,31 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/ocoach-readers",
+    "crates/ocoach-analysis",
+    "crates/ocoach-store",
+    "crates/ocoach-api",
+    "crates/ocoach-core",
+    "crates/ocoach-cli",
+    "app/src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ExeSharta/O-Coach"
+rust-version = "1.80"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+rosu-pp = "4.0.1"
+rosu-map = "0.2.1"
+lzma-rs = "0.3"
+md-5 = "0.10"
+sha2 = "0.10"
+rusqlite = { version = "0.32", features = ["bundled"] }
+ts-rs = { version = "10", features = ["serde-compat"] }

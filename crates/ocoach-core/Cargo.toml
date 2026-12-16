@@ -1,0 +1,33 @@
+[package]
+name = "ocoach-core"
+description = "O!Coach services: library sync, analysis pipeline, coaching logic and the UI contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ocoach-readers = { path = "../ocoach-readers" }
+ocoach-analysis = { path = "../ocoach-analysis" }
+ocoach-store = { path = "../ocoach-store" }
+ocoach-api = { path = "../ocoach-api" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+md-5.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+notify = "6"
+tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"], optional = true }
+
+[features]
+default = []
+os-keyring = ["dep:keyring"]
+
+[dev-dependencies]
+ocoach-readers = { path = "../ocoach-readers", features = ["fixtures"] }
+ocoach-analysis = { path = "../ocoach-analysis", features = ["fixtures"] }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }

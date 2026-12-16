@@ -1,0 +1,21 @@
+[package]
+name = "ocoach-analysis"
+description = "Replay judging, unstable rate, miss causes, aim heatmaps, pattern tags and pp for O!Coach"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+# Test fixture builders, for other crates' tests only.
+fixtures = ["ocoach-readers/fixtures"]
+
+[dependencies]
+ocoach-readers = { path = "../ocoach-readers" }
+rosu-pp.workspace = true
+rosu-map.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
