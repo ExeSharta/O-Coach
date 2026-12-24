@@ -12,7 +12,7 @@ use crate::pp::{MapAttrs, PlayPp, PpMap, StrainSeries};
 use crate::stats;
 
 /// Bumped whenever the analysis output changes, so stored analyses rerun.
-pub const ENGINE_VERSION: u32 = 1;
+pub const ENGINE_VERSION: u32 = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AnalysisError {
