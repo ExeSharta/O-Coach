@@ -86,9 +86,12 @@ static class Exporter
         var scores = new List<ScoreRow>();
         var collections = new List<CollectionRow>();
 
-        if (Has(realm, "BeatmapInfo"))
+        // lazer stores its classes under [MapTo] names: BeatmapInfo is "Beatmap",
+        // ScoreInfo is "Score". Older test fixtures used the C# names, so accept both.
+        var beatmapClass = FirstClass(realm, "Beatmap", "BeatmapInfo");
+        if (beatmapClass != null)
         {
-            foreach (var b in realm.DynamicApi.All("BeatmapInfo"))
+            foreach (var b in realm.DynamicApi.All(beatmapClass))
             {
                 var set = Obj(b, "BeatmapSet");
                 if (set != null && Get<bool>(set, "DeletePending")) continue;
@@ -117,9 +120,10 @@ static class Exporter
             }
         }
 
-        if (Has(realm, "ScoreInfo"))
+        var scoreClass = FirstClass(realm, "Score", "ScoreInfo");
+        if (scoreClass != null)
         {
-            foreach (var s in realm.DynamicApi.All("ScoreInfo"))
+            foreach (var s in realm.DynamicApi.All(scoreClass))
             {
                 if (Get<bool>(s, "DeletePending")) continue;
                 var bm = Obj(s, "BeatmapInfo");
@@ -132,7 +136,7 @@ static class Exporter
                     Ms(Get<DateTimeOffset>(s, "Date")) ?? 0, Get<long>(s, "TotalScore"), Get<double>(s, "Accuracy"),
                     Get<int>(s, "MaxCombo"), RankName(Get<int>(s, "Rank")), pp,
                     Get<long>(s, "OnlineID"), Get<long>(s, "LegacyOnlineID"), Get<string>(user, "Username") ?? "",
-                    Get<string>(s, "ModsJson") ?? "[]", Get<string>(s, "StatisticsJson") ?? "{}",
+                    FirstString(s, "Mods", "ModsJson") ?? "[]", FirstString(s, "Statistics", "StatisticsJson") ?? "{}",
                     FirstFileHash(s)));
             }
         }
@@ -151,6 +155,19 @@ static class Exporter
     }
 
     static bool Has(Realm realm, string cls) => realm.Schema.TryFindObjectSchema(cls, out _);
+
+    static string? FirstClass(Realm realm, params string[] names) => names.FirstOrDefault(n => Has(realm, n));
+
+    // lazer maps ModsJson/StatisticsJson to "Mods"/"Statistics" in the file.
+    static string? FirstString(IRealmObjectBase o, params string[] props)
+    {
+        foreach (var p in props)
+        {
+            var v = Get<string>(o, p);
+            if (!string.IsNullOrEmpty(v)) return v;
+        }
+        return null;
+    }
 
     static T Get<T>(IRealmObjectBase? o, string prop)
     {
@@ -205,7 +222,7 @@ static class Exporter
     };
 }
 
-// Builds a small realm with lazer's shape, for O!Coach's integration tests.
+// Builds a small realm with lazer's shape (its real [MapTo] class names), for O!Coach's integration tests.
 static class Fixture
 {
     public static void Make(string path)
@@ -213,12 +230,12 @@ static class Fixture
         if (File.Exists(path)) File.Delete(path);
         var schema = new RealmSchema.Builder
         {
-            new ObjectSchema.Builder("RealmFile") { Property.Primitive("Hash", RealmValueType.String, isPrimaryKey: true) },
+            new ObjectSchema.Builder("File") { Property.Primitive("Hash", RealmValueType.String, isPrimaryKey: true) },
             new ObjectSchema.Builder("RealmNamedFileUsage", ObjectSchema.ObjectType.EmbeddedObject)
             {
-                Property.Object("File", "RealmFile"), Property.Primitive("Filename", RealmValueType.String),
+                Property.Object("File", "File"), Property.Primitive("Filename", RealmValueType.String),
             },
-            new ObjectSchema.Builder("RulesetInfo") { Property.Primitive("ShortName", RealmValueType.String, isPrimaryKey: true) },
+            new ObjectSchema.Builder("Ruleset") { Property.Primitive("ShortName", RealmValueType.String, isPrimaryKey: true) },
             new ObjectSchema.Builder("RealmUser", ObjectSchema.ObjectType.EmbeddedObject) { Property.Primitive("Username", RealmValueType.String) },
             new ObjectSchema.Builder("BeatmapDifficulty", ObjectSchema.ObjectType.EmbeddedObject)
             {
@@ -230,31 +247,31 @@ static class Fixture
                 Property.Primitive("Title", RealmValueType.String), Property.Primitive("Artist", RealmValueType.String),
                 Property.Object("Author", "RealmUser"), Property.Primitive("BackgroundFile", RealmValueType.String),
             },
-            new ObjectSchema.Builder("BeatmapSetInfo")
+            new ObjectSchema.Builder("BeatmapSet")
             {
                 Property.Primitive("ID", RealmValueType.Guid, isPrimaryKey: true), Property.Primitive("OnlineID", RealmValueType.Int),
                 Property.Primitive("DeletePending", RealmValueType.Bool), Property.ObjectList("Files", "RealmNamedFileUsage"),
             },
-            new ObjectSchema.Builder("BeatmapInfo")
+            new ObjectSchema.Builder("Beatmap")
             {
                 Property.Primitive("ID", RealmValueType.Guid, isPrimaryKey: true), Property.Primitive("DifficultyName", RealmValueType.String),
-                Property.Object("Ruleset", "RulesetInfo"), Property.Object("Difficulty", "BeatmapDifficulty"),
-                Property.Object("Metadata", "BeatmapMetadata"), Property.Object("BeatmapSet", "BeatmapSetInfo"),
+                Property.Object("Ruleset", "Ruleset"), Property.Object("Difficulty", "BeatmapDifficulty"),
+                Property.Object("Metadata", "BeatmapMetadata"), Property.Object("BeatmapSet", "BeatmapSet"),
                 Property.Primitive("OnlineID", RealmValueType.Int), Property.Primitive("Length", RealmValueType.Double),
                 Property.Primitive("BPM", RealmValueType.Double), Property.Primitive("Hash", RealmValueType.String),
                 Property.Primitive("MD5Hash", RealmValueType.String), Property.Primitive("Status", RealmValueType.Int),
                 Property.Primitive("LastPlayed", RealmValueType.Date, isNullable: true),
             },
-            new ObjectSchema.Builder("ScoreInfo")
+            new ObjectSchema.Builder("Score")
             {
-                Property.Primitive("ID", RealmValueType.Guid, isPrimaryKey: true), Property.Object("BeatmapInfo", "BeatmapInfo"),
-                Property.Object("Ruleset", "RulesetInfo"), Property.ObjectList("Files", "RealmNamedFileUsage"),
+                Property.Primitive("ID", RealmValueType.Guid, isPrimaryKey: true), Property.Object("BeatmapInfo", "Beatmap"),
+                Property.Object("Ruleset", "Ruleset"), Property.ObjectList("Files", "RealmNamedFileUsage"),
                 Property.Primitive("DeletePending", RealmValueType.Bool), Property.Primitive("TotalScore", RealmValueType.Int),
                 Property.Primitive("MaxCombo", RealmValueType.Int), Property.Primitive("Accuracy", RealmValueType.Double),
                 Property.Primitive("Date", RealmValueType.Date), Property.Primitive("PP", RealmValueType.Double, isNullable: true),
                 Property.Primitive("OnlineID", RealmValueType.Int), Property.Primitive("LegacyOnlineID", RealmValueType.Int),
-                Property.Object("User", "RealmUser"), Property.Primitive("ModsJson", RealmValueType.String),
-                Property.Primitive("StatisticsJson", RealmValueType.String), Property.Primitive("Rank", RealmValueType.Int),
+                Property.Object("User", "RealmUser"), Property.Primitive("Mods", RealmValueType.String),
+                Property.Primitive("Statistics", RealmValueType.String), Property.Primitive("Rank", RealmValueType.Int),
             },
             new ObjectSchema.Builder("BeatmapCollection")
             {
@@ -266,10 +283,10 @@ static class Fixture
         using var realm = Realm.GetInstance(config);
         realm.Write(() =>
         {
-            var osu = realm.DynamicApi.CreateObject("RulesetInfo", "osu");
-            var file = realm.DynamicApi.CreateObject("RealmFile", "aa11");
-            var bgFile = realm.DynamicApi.CreateObject("RealmFile", "bb22");
-            var set = realm.DynamicApi.CreateObject("BeatmapSetInfo", Guid.NewGuid());
+            var osu = realm.DynamicApi.CreateObject("Ruleset", "osu");
+            var file = realm.DynamicApi.CreateObject("File", "aa11");
+            var bgFile = realm.DynamicApi.CreateObject("File", "bb22");
+            var set = realm.DynamicApi.CreateObject("BeatmapSet", Guid.NewGuid());
             set.DynamicApi.Set("OnlineID", 777);
             var usage = (IEmbeddedObject)realm.DynamicApi.AddEmbeddedObjectToList(set.DynamicApi.GetList<IEmbeddedObject>("Files"));
             usage.DynamicApi.Set("File", RealmValue.Object(bgFile));
@@ -280,7 +297,7 @@ static class Fixture
             meta.DynamicApi.Set("BackgroundFile", "bg.jpg");
             var author = realm.DynamicApi.CreateEmbeddedObjectForProperty(meta, "Author");
             author.DynamicApi.Set("Username", "Mapper");
-            var b = realm.DynamicApi.CreateObject("BeatmapInfo", Guid.NewGuid());
+            var b = realm.DynamicApi.CreateObject("Beatmap", Guid.NewGuid());
             b.DynamicApi.Set("DifficultyName", "Insane");
             b.DynamicApi.Set("Ruleset", RealmValue.Object(osu));
             b.DynamicApi.Set("Metadata", RealmValue.Object(meta));
@@ -296,7 +313,7 @@ static class Fixture
             b.DynamicApi.Set("Hash", "cc33");
             b.DynamicApi.Set("MD5Hash", "fixturemd5");
             b.DynamicApi.Set("Status", 1);
-            var s = realm.DynamicApi.CreateObject("ScoreInfo", Guid.NewGuid());
+            var s = realm.DynamicApi.CreateObject("Score", Guid.NewGuid());
             s.DynamicApi.Set("BeatmapInfo", RealmValue.Object(b));
             s.DynamicApi.Set("Ruleset", RealmValue.Object(osu));
             s.DynamicApi.Set("TotalScore", 912345L);
@@ -304,8 +321,8 @@ static class Fixture
             s.DynamicApi.Set("Accuracy", 0.9812);
             s.DynamicApi.Set("Date", DateTimeOffset.FromUnixTimeMilliseconds(1_765_000_000_000));
             s.DynamicApi.Set("Rank", 4);
-            s.DynamicApi.Set("ModsJson", "[{\"acronym\":\"HD\"}]");
-            s.DynamicApi.Set("StatisticsJson", "{\"great\":500,\"ok\":10,\"miss\":2}");
+            s.DynamicApi.Set("Mods", "[{\"acronym\":\"HD\"}]");
+            s.DynamicApi.Set("Statistics", "{\"great\":500,\"ok\":10,\"miss\":2}");
             var su = realm.DynamicApi.CreateEmbeddedObjectForProperty(s, "User");
             su.DynamicApi.Set("Username", "Player");
             var ru = (IEmbeddedObject)realm.DynamicApi.AddEmbeddedObjectToList(s.DynamicApi.GetList<IEmbeddedObject>("Files"));
