@@ -51,9 +51,15 @@ impl Difficulty {
         }
     }
 
-    /// Hit windows (300, 100, 50) in map ms, as half-widths.
+    /// Hit windows (300, 100, 50) in map ms, as half-widths, the way the
+    /// clients judge them: osu!stable compares whole milliseconds against a
+    /// truncated window, which lazer reproduces as `floor(window) - 0.5`
+    /// (OsuHitWindows.SetDifficulty).
     pub fn hit_windows(&self) -> HitWindows {
-        HitWindows { w300: 80.0 - 6.0 * self.od, w100: 140.0 - 8.0 * self.od, w50: 200.0 - 10.0 * self.od }
+        // The small epsilon keeps f32 map values like OD 8.6 from truncating
+        // 114 ms down to 113.
+        let w = |base: f64| (base + 1e-4).floor() - 0.5;
+        HitWindows { w300: w(80.0 - 6.0 * self.od), w100: w(140.0 - 8.0 * self.od), w50: w(200.0 - 10.0 * self.od) }
     }
 
     /// AR and OD as they feel in real time (DT AR 9 feels like AR 10.33).
@@ -67,7 +73,7 @@ impl Difficulty {
     }
 
     pub fn effective_od(&self) -> f64 {
-        let w300 = self.hit_windows().w300 / self.rate;
+        let w300 = (80.0 - 6.0 * self.od) / self.rate;
         (80.0 - w300) / 6.0
     }
 }
@@ -93,6 +99,9 @@ mod tests {
         assert!((dt.effective_od() - 9.78).abs() < 0.01);
         assert!((d.radius() - 31.104).abs() < 1e-3);
         let w = Difficulty::new(4.0, 9.0, 5.0, 5.0, Mods(0)).hit_windows();
-        assert_eq!((w.w300, w.w100, w.w50), (50.0, 100.0, 150.0));
+        assert_eq!((w.w300, w.w100, w.w50), (49.5, 99.5, 149.5));
+        // OD 8.6: 28.4 / 71.2 / 114 ms truncate to 28 / 71 / 114.
+        let w = Difficulty::new(4.0, 9.0, 8.6, 5.0, Mods(0)).hit_windows();
+        assert_eq!((w.w300, w.w100, w.w50), (27.5, 70.5, 113.5));
     }
 }
